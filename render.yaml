@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: wishora
+    repo: https://github.com/Anamika-Manhas1127/wishora
+    branch: main
+    runtime: static
+    rootDir: client
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

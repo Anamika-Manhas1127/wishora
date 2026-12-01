@@ -1,139 +1,79 @@
 # Wishora
 
-Wishora is an interactive digital greeting-card experience for turning personal messages into thoughtfully designed cards. This portfolio project pairs a responsive React experience with an Express REST API and MongoDB persistence.
+Wishora is a polished, frontend-only digital greeting card maker. Create a card, personalize its artwork and message, open it with the animated reveal, and save it in your browser. The app is a React and Vite static site; it does not require an API server, database, or runtime environment variables.
 
-## What it does
+## Features
 
-- Explore occasions and a small gallery of built-in design templates.
-- Create cards through a five-step flow: occasion, message, template, styling, and reveal.
-- Preview a card while editing, replay an envelope reveal, and download a PNG.
-- Save, retrieve, update, search, filter, sort, and delete cards through the API.
-- Open a read-only public card page and copy or share its unique link.
-- Receive loading and success/error feedback throughout the app.
+- Occasion explorer and eight built-in card designs.
+- Five-step card creator with live preview, palettes, typography, message alignment, and reveal effects.
+- Animated envelope opening with occasion-inspired particles.
+- Save, edit, delete, search, filter, and sort cards using browser `localStorage`.
+- Download greeting cards as PNG images.
+- Share with the Web Share API where available, or copy a self-contained card link.
+- Responsive layouts, accessible form labels, loading/error feedback, and an empty state.
 
-Testimonials on the landing page are sample demo content and are identified as such.
+## Technology
 
-## Stack
-
-- **Client:** React 18, Vite, React Router, Framer Motion, Lucide React, Axios, React Toastify
-- **Server:** Node.js, Express, Mongoose, express-validator, dotenv
-- **Database:** MongoDB
+- React 18 and Vite
+- React Router
+- Framer Motion
+- Lucide React
+- React Toastify
+- `html-to-image` for PNG downloads
 
 ## Project structure
 
 ```text
 client/
   src/
-    components/       Shared navigation, cards, artwork, and footer
-    pages/            Landing, creator, saved cards, public card, and 404
-    services/         Axios API client
+    components/       Navigation, card artwork, greeting card, and footer
+    pages/            Landing, creator, saved cards, shared card, and legal pages
+    services/         Browser card storage and share-link encoding
     data.js           Occasion and template catalog
     styles.css        Responsive design system
-server/
-  config/             MongoDB connection
-  controllers/        Card CRUD handlers
-  middleware/         Central API error handler
-  models/             Mongoose card schema
-  routes/             Validated REST routes
-  server.js           Express entry point
+  test/               Storage and share-link tests
+render.yaml           Render Static Site Blueprint
 ```
 
-## Architecture
+## Local development
 
-The browser app uses React Router for the landing page, creator, saved-card dashboard, and public `/card/:id` view. The Axios service sends all card persistence operations to the Express API under `/api/cards`. Express validates create/update payloads, delegates data access to the Mongoose model, and returns JSON. MongoDB is the source of truth for saved greetings; there is no local-storage card database or mock API fallback.
+Requirements: Node.js 20 or newer.
 
-Owner-only endpoints require an `x-owner-key` header. The client generates a random browser-owner key and stores only that key in local storage; the server stores its SHA-256 hash with each card. This separates cards created by different browser profiles and prevents public share-page visitors from using the public card route to edit or delete a card. Wishora does not currently have user accounts or cross-device recovery. Keep the browser profile that created the cards.
+```sh
+npm ci --prefix client
+npm run dev
+```
 
-## Data model
+Vite prints the local URL, normally `http://localhost:5173`. From the repository root:
 
-`Card` fields:
+```sh
+npm run test
+npm run build
+```
 
-| Field | Type | Notes |
-|---|---|---|
-| `recipient` | String | Required, max 80 characters |
-| `sender` | String | Optional, max 80 characters |
-| `title` | String | Optional, max 100 characters |
-| `message` | String | Required, max 1,200 characters |
-| `occasion` | String | Required; one of the supported occasions |
-| `template` | String | Selected design identifier |
-| `theme` | String | Selected palette |
-| `font` | String | `serif`, `script`, or `sans` |
-| `fontSize` | Number | 14–30 |
-| `alignment` | String | `left`, `center`, or `right` |
-| `animation` | String | Reveal effect preference |
-| `createdAt`, `updatedAt` | Date | Mongoose timestamps |
+The production files are written to `client/dist`.
 
-MongoDB ObjectIds are the unique IDs used by saved-card and share URLs.
+## Local data and sharing
 
-## API
+Saved cards are stored in the browser's local storage. They persist across refreshes in the same browser profile, but are not synchronized to other browsers or devices. Clearing the site's browser data removes those saved cards. Wishora cannot recover them; download PNG copies if you want backups.
 
-All responses use JSON except successful delete (`204 No Content`).
+Cards previously stored by a MongoDB-backed Wishora deployment are not transferred automatically. Export or otherwise preserve that data separately before decommissioning the old database.
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/health` | API process health check |
-| `POST` | `/api/cards` | Validate and create a greeting |
-| `GET` | `/api/cards` | List cards; supports `search`, `occasion`, and `sort=newest\|oldest` |
-| `GET` | `/api/cards/:id` | Retrieve a card for editing |
-| `PUT` | `/api/cards/:id` | Validate and update a card |
-| `DELETE` | `/api/cards/:id` | Delete a card |
-| `GET` | `/api/cards/public/:id` | Read a greeting for the public share page |
+Share links carry a snapshot of the card inside the URL fragment. This is a client-side link, not a server-hosted card: anyone with the complete link can view its content, links cannot be revoked, and edits made after sharing do not change an existing link. The fragment is not sent to Render as an HTTP request, but it is visible to anyone who receives or copies the URL. Base64 encoding is not encryption; do not include sensitive information. Sharing from local development creates a localhost link, so deploy the static site before sharing with other people.
 
-`GET /api/cards`, `POST /api/cards`, `GET /api/cards/:id`, `PUT /api/cards/:id`, and `DELETE /api/cards/:id` require `x-owner-key`; a missing key returns `401`. Invalid IDs return `400`; cards not owned by that browser key return `404`; validation errors return `400`. Errors are handled centrally and returned with a message.
+## Render Static Site deployment
 
-## Setup
+The repository's `render.yaml` defines one Render Static Site:
 
-Requirements: Node.js 20+ and a reachable MongoDB instance (local MongoDB or MongoDB Atlas).
+| Setting | Value |
+|---|---|
+| Repository | `https://github.com/Anamika-Manhas1127/wishora` |
+| Root Directory | `client` |
+| Build Command | `npm ci && npm run build` |
+| Publish Directory | `dist` |
+| Rewrite | `/*` → `/index.html` |
+| Environment variables | None |
 
-1. Copy the root `.env.example` values into `server/.env`.
-2. Set `MONGODB_URI` to your MongoDB connection string. Do not commit credentials.
-3. Optionally adjust `PORT` and `CLIENT_ORIGIN` in `server/.env`.
-4. Install dependencies from the project root:
+To deploy, create a new **Blueprint** in Render, connect the repository, and apply `render.yaml`. Alternatively, create a Static Site manually with the settings above. The rewrite is required for direct navigation and refreshes on routes such as `/create`, `/my-cards`, and `/card/:id`.
 
-   ```sh
-   npm install
-   npm --prefix client install
-   npm --prefix server install
-   ```
-
-5. Start both development servers:
-
-   ```sh
-   npm run dev
-   ```
-
-   The frontend runs at `http://localhost:5173`, with `/api` proxied to the API on `http://localhost:5000`.
-
-To run separately, use `npm run client:dev` and `npm run server:dev`. Build the frontend with `npm run build`; start the production API with `npm start` (from the root, after configuring `server/.env`).
-
-Run the API access-control tests with `npm --prefix server test`.
-
-### Environment variables
-
-| Name | Required | Default | Description |
-|---|---|---|---|
-| `MONGODB_URI` | Yes | — | MongoDB connection URI |
-| `PORT` | No | `5000` | Express listening port |
-| `CLIENT_ORIGIN` | No | `http://localhost:5173` | Allowed browser origin for CORS |
-
-The API exits with an explicit error if MongoDB is not configured or cannot be reached. Database-backed card behavior requires a working MongoDB connection.
-
-## Deploy to Vercel
-
-The root `vercel.json` builds the Vite client, serves its SPA routes, and deploys `api/[...path].js` as the Express/Mongoose serverless API. In Vercel, import this repository and keep the **Root Directory** set to the repository root. The API and frontend then share the same origin; the default client API URL (`/api`) needs no extra setting.
-
-Add `MONGODB_URI` to the Vercel project's Environment Variables for **Production** (and Preview if you use preview deployments), using a MongoDB Atlas URI or another cloud-accessible MongoDB URI. Do not use `localhost` for a hosted deployment. Ensure your database network access permits connections from the Vercel deployment. Redeploy after setting the variable. `/api/health` checks that the function is reachable; card endpoints return `503` until MongoDB connects.
-
-If the frontend and API are deployed separately, set the Vercel client build environment variable `VITE_API_URL` to the API's base URL (for example `https://api.example.com/api`) and configure the API's `CLIENT_ORIGIN` to the frontend origin.
-
-## Screenshots
-
-Screenshots can be added here after running the application in a browser.
-
-## Future enhancements
-
-- User accounts and private card ownership.
-- Expiring or revocable share links.
-- More templates, localization, and custom illustrations.
-- PDF export and richer per-occasion motion effects.
-- Automated API and browser tests backed by a disposable MongoDB test database.
+There is no backend service to create and no MongoDB or API URL to configure.

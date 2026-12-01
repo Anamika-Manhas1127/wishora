@@ -10,9 +10,9 @@ export default function LegalInfo() {
     <h1>{isPrivacy ? 'Privacy, with care.' : 'The little terms.'}</h1>
     <p className="legal-updated">Demo project information · Updated December 2026</p>
     {isPrivacy ? <>
-      <section><h2>What Wishora stores</h2><p>When you create and save a card, its message, recipient and design settings are stored in the MongoDB database configured by the site operator. Wishora does not include user accounts, advertising trackers or analytics in this demo.</p></section>
-      <section><h2>Card ownership on this demo</h2><p>A random owner key is kept in this browser's local storage so the API can distinguish the browser that created cards from other visitors. The card contents remain in MongoDB; only the key is stored in this browser. Clearing browser storage or switching browsers will remove the ability to manage cards created from this browser.</p></section>
-      <section><h2>Public share links</h2><p>Anyone with a card's public share URL can view its greeting. Do not include information in a card that you would not want someone with that link to read. Public viewers can view a card but cannot edit or delete it through the public page or owner-protected API.</p></section>
+      <section><h2>What Wishora stores</h2><p>Cards are saved in this browser's local storage on this device. Wishora does not send saved cards to a backend or include user accounts, advertising trackers or analytics in this demo. Clearing this site's browser data or switching devices removes access to locally saved cards.</p></section>
+      <section><h2>Sharing cards</h2><p>A share link embeds the card's text and design settings in its URL fragment. Anyone with the complete link can view that card. The link is not stored on a Wishora server and cannot be revoked after someone copies it. Avoid putting sensitive information in a card or sharing link.</p></section>
+      <section><h2>Local access</h2><p>Anyone who can use this browser profile may be able to view locally saved cards. Download a card image if you want a separate copy. Wishora cannot recover cards after local browser storage is cleared.</p></section>
       <section><h2>Questions</h2><p>For this portfolio demo, contact <a href="mailto:hello@wishora.example">hello@wishora.example</a>.</p></section>
     </> : <>
       <section><h2>Using the demo</h2><p>Wishora is a portfolio demonstration. You may use it to create greetings for lawful, personal purposes. You are responsible for the text and other content you choose to share.</p></section>

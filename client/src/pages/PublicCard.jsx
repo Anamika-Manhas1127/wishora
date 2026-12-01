@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, LoaderCircle, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { cardsApi, getErrorMessage } from '../services/api.js';
+import { cardsStore } from '../services/cardStorage.js';
+import { readSharedCard } from '../services/share.js';
 import { templates } from '../data.js';
 import GreetingCard from '../components/GreetingCard.jsx';
 
@@ -14,7 +15,16 @@ export default function PublicCard() {
   const [opened, setOpened] = useState(false);
 
   useEffect(() => {
-    cardsApi.getPublic(id).then(setCard).catch((requestError) => setError(getErrorMessage(requestError))).finally(() => setLoading(false));
+    try {
+      const sharedCard = readSharedCard(id, window.location.hash);
+      const localCard = sharedCard || cardsStore.get(id);
+      if (!localCard) throw new Error('This card is not stored in this browser. Ask the sender for the complete share link.');
+      setCard(localCard);
+    } catch (requestError) {
+      setError(requestError.message || 'This card could not be opened.');
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
 
   if (loading) return <div className="page-loading"><LoaderCircle className="spin" />A little something is on its way...</div>;
@@ -28,7 +38,7 @@ export default function PublicCard() {
         <GreetingCard card={{ ...card, template: template?.style || card.template }} isOpen={opened} onOpen={() => setOpened(true)} />
       </motion.div>
       {!opened && <button className="button button-dark shared-open" onClick={() => setOpened(true)}>Open your card <ArrowRight size={16} /></button>}
-      {opened && <div className="shared-actions"><p>Made with care, just for you.</p><Link to="/create" className="text-link">Make one for someone <ArrowRight size={15} /></Link></div>}
+      {opened && <div className="shared-actions"><p>Made with care, just for you.</p><small>This card was shared as a link and is not stored on a Wishora server.</small><Link to="/create" className="text-link">Make one for someone <ArrowRight size={15} /></Link></div>}
     </div>
     <footer className="shared-footer"><Link to="/" className="brand">wishora<span className="brand-period">.</span></Link><span>For the moments that matter.</span></footer>
   </main>;

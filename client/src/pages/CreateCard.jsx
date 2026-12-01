@@ -5,7 +5,8 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, Download, Link2, LoaderCircl
 import { toast } from 'react-toastify';
 import { toPng } from 'html-to-image';
 import { occasions, templates } from '../data.js';
-import { cardsApi, getErrorMessage } from '../services/api.js';
+import { cardsStore, normalizeCardData } from '../services/cardStorage.js';
+import { createShareHref } from '../services/share.js';
 import GreetingCard from '../components/GreetingCard.jsx';
 
 const initial = { recipient: '', sender: '', title: '', message: '', occasion: '', template: 'floral', theme: 'rose', font: 'script', fontSize: 20, alignment: 'center', animation: 'confetti' };
@@ -37,14 +38,18 @@ export default function CreateCard() {
 
   useEffect(() => {
     if (!id) return;
-    cardsApi.get(id).then((data) => {
+    try {
+      const data = cardsStore.get(id);
+      if (!data) throw new Error('That card is no longer saved in this browser.');
       setCard(data);
       setSavedId(data._id);
       setStep(0);
-    }).catch((error) => {
-      toast.error(getErrorMessage(error));
+    } catch (error) {
+      toast.error(error.message || 'This card could not be opened.');
       navigate('/my-cards');
-    }).finally(() => setLoading(false));
+    } finally {
+      setLoading(false);
+    }
   }, [id, navigate]);
 
   function change(field, value) { setCard((current) => ({ ...current, [field]: value })); }
@@ -56,28 +61,43 @@ export default function CreateCard() {
   async function saveCard() {
     setBusy(true);
     try {
-      const payload = Object.fromEntries(cardFields.map((field) => [field, card[field]]));
-      const saved = savedId ? await cardsApi.update(savedId, payload) : await cardsApi.save(payload);
+      const payload = normalizeCardData(Object.fromEntries(cardFields.map((field) => [field, card[field]])));
+      const saved = savedId ? cardsStore.update(savedId, payload) : cardsStore.create(payload);
       setSavedId(saved._id);
       if (!savedId) navigate(`/create/${saved._id}`, { replace: true });
       toast.success(savedId ? 'Your card has been updated.' : 'Your card is safely saved.');
-    } catch (error) { toast.error(getErrorMessage(error)); }
+    } catch (error) { toast.error(error.message || 'This card could not be saved.'); }
     finally { setBusy(false); }
   }
-  async function copyLink() {
-    if (!savedId) { toast.info('Save your card first to create its share link.'); return; }
+  function shareHref() {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/card/${savedId}`);
-      toast.success('Your share link is copied.');
+      return createShareHref({ ...normalizeCardData(card), _id: savedId || 'new-card' });
+    } catch (error) {
+      toast.info(error.message);
+      return null;
+    }
+  }
+  async function copyLink() {
+    const href = shareHref();
+    if (!href) return;
+    try {
+      await navigator.clipboard.writeText(new URL(href, window.location.origin).href);
+      toast.success('Your private card link is copied.');
     } catch { toast.error('Clipboard access is unavailable in this browser.'); }
   }
   async function shareCard() {
-    if (!savedId) { toast.info('Save your card first to share it.'); return; }
-    const url = `${window.location.origin}/card/${savedId}`;
+    const href = shareHref();
+    if (!href) return;
+    const url = new URL(href, window.location.origin).href;
     if (navigator.share) {
       try { await navigator.share({ title: card.title || `A card for ${card.recipient}`, text: 'A little something made just for you.', url }); }
       catch (error) { if (error.name !== 'AbortError') toast.error('Sharing could not be opened.'); }
-    } else await copyLink();
+    } else {
+      try {
+        await navigator.clipboard.writeText(url);
+        toast.success('Your private card link is copied.');
+      } catch { toast.error('Sharing and clipboard access are unavailable in this browser.'); }
+    }
   }
   async function downloadCard() {
     if (!cardRef.current) return;
@@ -103,7 +123,7 @@ export default function CreateCard() {
             {step === 1 && <><span className="eyebrow">The words that matter</span><h2>Make it personal.</h2><p>There is no perfect thing to say. Just say it your way.</p><label className="field-label">Their name<input value={card.recipient} onChange={(e) => change('recipient', e.target.value)} placeholder="e.g. Jamie" maxLength={80} /></label><label className="field-label">Your name <span className="optional">(optional)</span><input value={card.sender} onChange={(e) => change('sender', e.target.value)} placeholder="e.g. Alex" maxLength={80} /></label><label className="field-label">A little title <span className="optional">(optional)</span><input value={card.title} onChange={(e) => change('title', e.target.value)} placeholder="e.g. To my favorite person" maxLength={100} /></label><label className="field-label">Your message<textarea value={card.message} onChange={(e) => change('message', e.target.value)} placeholder="Write the thing you want them to remember..." rows={5} maxLength={1200} /><span className="char-count">{card.message.length}/1200</span></label></>}
             {step === 2 && <><span className="eyebrow">A look that feels like them</span><h2>Pick your paper.</h2><p>Choose the design that says what you can't quite put into words.</p><div className="template-pick-grid">{templates.map((item) => <button key={item.id} className={`template-option ${card.template === item.id ? 'chosen' : ''}`} onClick={() => { change('template', item.id); change('theme', item.theme); change('font', item.font); }}><span className={`template-swatch card-${item.style}`}><span className="swatch-stamp">✳</span><span className="swatch-name">{item.name}</span></span><span className="template-option-title">{item.name}{card.template === item.id && <Check size={15} />}</span><small>{item.type}</small></button>)}</div></>}
             {step === 3 && <><span className="eyebrow">The finishing touches</span><h2>Make it feel like yours.</h2><p>Play with the little details. Your live preview is right beside you.</p><label className="field-label">Color palette<select value={card.theme} onChange={(e) => change('theme', e.target.value)}><option value="rose">Rose and blush</option><option value="lavender">Soft lavender</option><option value="peach">Peach sunshine</option><option value="cream">Warm cream</option><option value="blue">Blue skies</option><option value="gold">Golden hour</option><option value="lilac">Lilac daydream</option><option value="mint">Mint and fresh</option><option value="festival">Festival lights</option></select><ChevronDown size={15} className="select-chevron" /></label><label className="field-label">Typography<select value={card.font} onChange={(e) => change('font', e.target.value)}><option value="serif">Classic serif</option><option value="script">Handwritten script</option><option value="sans">Modern sans</option></select><ChevronDown size={15} className="select-chevron" /></label><div className="field-label">Message size <div className="range-row"><span>Small</span><input type="range" min="14" max="30" value={card.fontSize} onChange={(e) => change('fontSize', Number(e.target.value))} /><span>Large</span></div></div><div className="field-label">Message alignment <div className="align-options">{['left', 'center', 'right'].map((align) => <button key={align} className={card.alignment === align ? 'selected' : ''} onClick={() => change('alignment', align)}>{align}</button>)}</div></div><label className="field-label">Opening moment<select value={card.animation} onChange={(e) => change('animation', e.target.value)}><option value="confetti">Confetti celebration</option><option value="hearts">Floating hearts</option><option value="stars">Twinkling stars</option><option value="petals">Rose petals</option></select><ChevronDown size={15} className="select-chevron" /></label></>}
-            {step === 4 && <><span className="eyebrow">The best part</span><h2>Ready for the <em>reveal?</em></h2><p>Give it a little open, then save or share your creation.</p><div className="reveal-card-wrap"><GreetingCard card={card} isOpen={isOpen} onOpen={() => setIsOpen(true)} /></div><div className={`particle-burst burst-${card.animation} ${isOpen ? 'burst-active' : ''}`} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <span key={i} style={{ '--i': i }}>{card.animation === 'hearts' ? '♥' : card.animation === 'petals' ? '✿' : card.animation === 'stars' ? '✦' : '✳'}</span>)}</div><div className="reveal-actions"><button className="button button-soft" onClick={() => setIsOpen(!isOpen)}><RotateCcw size={16} /> {isOpen ? 'Replay the reveal' : 'Open your card'}</button><button className="button button-soft" onClick={downloadCard}><Download size={16} /> Download</button></div><div className="save-actions"><button className="button button-dark" onClick={saveCard} disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : <Check size={16} />}{savedId ? 'Save changes' : 'Save your card'}</button><button className="button button-outline" onClick={copyLink}><Link2 size={16} /> Copy link</button><button className="button button-outline" onClick={shareCard}><Share2 size={16} /> Share</button></div>{savedId && <p className="saved-hint">Saved and ready to share. <Link to={`/card/${savedId}`}>View public card <ArrowRight size={13} /></Link></p>}</>}
+            {step === 4 && <><span className="eyebrow">The best part</span><h2>Ready for the <em>reveal?</em></h2><p>Give it a little open, then save or share your creation.</p><div className="reveal-card-wrap"><GreetingCard card={card} isOpen={isOpen} onOpen={() => setIsOpen(true)} /></div><div className={`particle-burst burst-${card.animation} ${isOpen ? 'burst-active' : ''}`} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <span key={i} style={{ '--i': i }}>{card.animation === 'hearts' ? '♥' : card.animation === 'petals' ? '✿' : card.animation === 'stars' ? '✦' : '✳'}</span>)}</div><div className="reveal-actions"><button className="button button-soft" onClick={() => setIsOpen(!isOpen)}><RotateCcw size={16} /> {isOpen ? 'Replay the reveal' : 'Open your card'}</button><button className="button button-soft" onClick={downloadCard}><Download size={16} /> Download</button></div><div className="save-actions"><button className="button button-dark" onClick={saveCard} disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : <Check size={16} />}{savedId ? 'Save changes' : 'Save your card'}</button><button className="button button-outline" onClick={copyLink}><Link2 size={16} /> Copy link</button><button className="button button-outline" onClick={shareCard}><Share2 size={16} /> Share</button></div>{savedId && <p className="saved-hint">Saved on this device. <Link to={`/card/${savedId}`}>Open saved card <ArrowRight size={13} /></Link></p>}</>}
           </motion.div>
         </AnimatePresence>
         <div className="creator-navigation">{step > 0 && <button className="back-link" onClick={() => setStep(step - 1)}><ArrowLeft size={16} /> Back</button>}{step < steps.length - 1 && <button className="button button-dark" onClick={next}>Next step <ArrowRight size={16} /></button>}</div>
