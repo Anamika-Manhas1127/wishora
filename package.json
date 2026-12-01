@@ -2,6 +2,7 @@
   "name": "wishora",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "concurrently \"npm run server:dev\" \"npm run client:dev\"",
     "client:dev": "npm --prefix client run dev",

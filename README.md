@@ -118,6 +118,14 @@ Run the API access-control tests with `npm --prefix server test`.
 
 The API exits with an explicit error if MongoDB is not configured or cannot be reached. Database-backed card behavior requires a working MongoDB connection.
 
+## Deploy to Vercel
+
+The root `vercel.json` builds the Vite client, serves its SPA routes, and deploys `api/[...path].js` as the Express/Mongoose serverless API. In Vercel, import this repository and keep the **Root Directory** set to the repository root. The API and frontend then share the same origin; the default client API URL (`/api`) needs no extra setting.
+
+Add `MONGODB_URI` to the Vercel project's Environment Variables for **Production** (and Preview if you use preview deployments), using a MongoDB Atlas URI or another cloud-accessible MongoDB URI. Do not use `localhost` for a hosted deployment. Ensure your database network access permits connections from the Vercel deployment. Redeploy after setting the variable. `/api/health` checks that the function is reachable; card endpoints return `503` until MongoDB connects.
+
+If the frontend and API are deployed separately, set the Vercel client build environment variable `VITE_API_URL` to the API's base URL (for example `https://api.example.com/api`) and configure the API's `CLIENT_ORIGIN` to the frontend origin.
+
 ## Screenshots
 
 Screenshots can be added here after running the application in a browser.
